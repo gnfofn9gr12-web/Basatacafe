@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A drink or menu item displayed on the Basata Cafe digital menu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["coffee", "cappuccino", "hot_drinks", "cold_drinks"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "isFeatured": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "price",
+        "description",
+        "imageUrl",
+        "isFeatured",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "A promotional special offer shown on the Basata Cafe website.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "badgeText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "priceText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "subtitle",
+        "badgeText",
+        "priceText",
+        "imageUrl",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BannerConfig": {
+      "title": "BannerConfig",
+      "description": "Hero, About, Special Offers banners and Photo Gallery imagery for Basata Cafe.",
+      "type": "object",
+      "properties": {
+        "heroImageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "heroTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "aboutImageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "offersBannerImageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "galleryImages": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "heroImageUrl",
+        "heroTitle",
+        "heroSubtitle",
+        "aboutImageUrl",
+        "offersBannerImageUrl",
+        "galleryImages",
+        "updatedAt"
+      ]
+    },
+    "ContactInfo": {
+      "title": "ContactInfo",
+      "description": "Public contact details, address, hours, and about copy for Basata Cafe.",
+      "type": "object",
+      "properties": {
+        "cafeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "aboutText": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "workingHours": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "facebookUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "instagramUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "cafeName",
+        "tagline",
+        "aboutText",
+        "phone",
+        "whatsapp",
+        "address",
+        "workingHours",
+        "facebookUrl",
+        "instagramUrl",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized cafe manager record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Publicly readable cafe menu items managed exclusively by verified admins."
+    },
+    "/offers/{offerId}": {
+      "schema": { "$ref": "#/entities/Offer" },
+      "description": "Publicly readable promotional offers managed exclusively by verified admins."
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/BannerConfig" },
+      "description": "Publicly readable banner & gallery imagery configuration (doc id: main)."
+    },
+    "/contactInfo/{docId}": {
+      "schema": { "$ref": "#/entities/ContactInfo" },
+      "description": "Publicly readable cafe phone, address, hours, and social links (doc id: main)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role membership documents restricted to admins."
+    }
+  }
+}

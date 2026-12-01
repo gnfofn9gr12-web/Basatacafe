@@ -1,0 +1,8 @@
+{
+  "name": "كافيه بساطة - BASATA Restaurant & Cafe",
+  "description": "الموقع الرسمي ومنيو كافيه بساطة الإلكتروني مع لوحة تحكم متكاملة للمدير لإدارة الأصناف والأسعار والعروض والبنرات وبيانات التواصل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Email/Password admin account (no email verification required per explicit owner request)
+    function isPasswordAdmin() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'basatacafeadmin@gmail.com';
+    }
+
+    function isBootstrapOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'gnfofn9gr12@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPasswordAdmin()
+        || isBootstrapOwner()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidMenuCategory(cat) {
+      return cat in ['coffee', 'cappuccino', 'hot_drinks', 'cold_drinks'];
+    }
+
+    // Validation Blueprint: MenuItem
+    function isValidMenuItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'price', 'description',
+          'imageUrl', 'isFeatured', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'price', 'description',
+          'imageUrl', 'isFeatured', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == itemId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && isValidMenuCategory(data.category)
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 100000
+        && data.description is string && data.description.size() <= 300
+        && data.imageUrl is string && data.imageUrl.size() <= 350000
+        && data.isFeatured is bool
+        && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Offer
+    function isValidOffer(data, offerId) {
+      return data.keys().hasAll([
+          'id', 'title', 'subtitle', 'badgeText', 'priceText',
+          'imageUrl', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'subtitle', 'badgeText', 'priceText',
+          'imageUrl', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == offerId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.subtitle is string && data.subtitle.size() <= 240
+        && data.badgeText is string && data.badgeText.size() <= 60
+        && data.priceText is string && data.priceText.size() <= 60
+        && data.imageUrl is string && data.imageUrl.size() <= 350000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: BannerConfig
+    function isValidBannerConfig(data) {
+      return data.keys().hasAll([
+          'heroImageUrl', 'heroTitle', 'heroSubtitle',
+          'aboutImageUrl', 'offersBannerImageUrl', 'galleryImages', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'heroImageUrl', 'heroTitle', 'heroSubtitle',
+          'aboutImageUrl', 'offersBannerImageUrl', 'galleryImages', 'updatedAt'
+        ])
+        && data.heroImageUrl is string && data.heroImageUrl.size() <= 350000
+        && data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 120
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 200
+        && data.aboutImageUrl is string && data.aboutImageUrl.size() <= 350000
+        && data.offersBannerImageUrl is string && data.offersBannerImageUrl.size() <= 350000
+        && data.galleryImages is list
+        && data.galleryImages.size() <= 8
+        && (data.galleryImages.size() == 0 || (data.galleryImages[0] is string && data.galleryImages[0].size() <= 350000))
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ContactInfo
+    function isValidContactInfo(data) {
+      return data.keys().hasAll([
+          'cafeName', 'tagline', 'aboutText', 'phone', 'whatsapp',
+          'address', 'workingHours', 'facebookUrl', 'instagramUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'cafeName', 'tagline', 'aboutText', 'phone', 'whatsapp',
+          'address', 'workingHours', 'facebookUrl', 'instagramUrl', 'updatedAt'
+        ])
+        && data.cafeName is string && data.cafeName.size() >= 1 && data.cafeName.size() <= 100
+        && data.tagline is string && data.tagline.size() <= 160
+        && data.aboutText is string && data.aboutText.size() <= 600
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && data.whatsapp is string && data.whatsapp.size() <= 40
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 240
+        && data.workingHours is string && data.workingHours.size() <= 160
+        && data.facebookUrl is string && data.facebookUrl.size() <= 300
+        && data.instagramUrl is string && data.instagramUrl.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminUser
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Public Menu Items (read by everyone, write by admin only)
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.price >= 0;
+
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming(), itemId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming(), itemId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'price', 'description',
+          'imageUrl', 'isFeatured', 'sortOrder', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+    }
+
+    // 2. Special Offers (read by everyone, write by admin only)
+    match /offers/{offerId} {
+      allow get: if isValidId(offerId);
+      allow list: if resource.data.isActive in [true, false];
+
+      allow create: if isSignedIn()
+        && isValidId(offerId)
+        && isValidOffer(incoming(), offerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(offerId)
+        && isValidOffer(incoming(), offerId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'badgeText', 'priceText',
+          'imageUrl', 'isActive', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(offerId) && isAdmin();
+    }
+
+    // 3. Banners & Gallery Configuration (singleton doc 'main')
+    match /banners/{bannerId} {
+      allow get: if bannerId == 'main';
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && bannerId == 'main'
+        && isValidBannerConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && bannerId == 'main'
+        && isValidBannerConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroImageUrl', 'heroTitle', 'heroSubtitle',
+          'aboutImageUrl', 'offersBannerImageUrl', 'galleryImages', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // 4. Cafe Contact Info & Address (singleton doc 'main')
+    match /contactInfo/{docId} {
+      allow get: if docId == 'main';
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && docId == 'main'
+        && isValidContactInfo(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && docId == 'main'
+        && isValidContactInfo(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'cafeName', 'tagline', 'aboutText', 'phone', 'whatsapp',
+          'address', 'workingHours', 'facebookUrl', 'instagramUrl', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // 5. Admin Membership Table (strictly isolated)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isPasswordAdmin() || isBootstrapOwner());
+      allow list: if false;
+
+      allow create: if (isPasswordAdmin() || isBootstrapOwner())
+        && isValidId(uid)
+        && isValidAdminUser(incoming(), uid)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if (isPasswordAdmin() || isBootstrapOwner()) && isValidId(uid);
+    }
+  }
+}
