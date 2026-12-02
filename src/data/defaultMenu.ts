@@ -1,6 +1,7 @@
 import type { BannerConfig, CategoryMeta, ContactInfo, MenuItem, Offer } from '../types/cafe';
 
 export const ASSET_IMAGES = {
+  heroFacade: '/assets/aistudio/Gemini_Generated_Image_bv4mdjbv4mdjbv4m_9639adaf.jpeg',
   hero: '/src/assets/images/basata_hero_banner_1796163950626.jpg',
   interior: '/src/assets/images/basata_cafe_interior_1796163951492.jpg',
   turkishCoffee: '/src/assets/images/basata_turkish_coffee_1796163952465.jpg',
@@ -336,7 +337,7 @@ export const DEFAULT_OFFERS: Offer[] = [
 ];
 
 export const DEFAULT_BANNERS: BannerConfig = {
-  heroImageUrl: ASSET_IMAGES.hero,
+  heroImageUrl: ASSET_IMAGES.heroFacade,
   heroTitle: 'بساطة ..',
   heroSubtitle: 'طعم مختلف في كل لحظة',
   aboutImageUrl: ASSET_IMAGES.interior,

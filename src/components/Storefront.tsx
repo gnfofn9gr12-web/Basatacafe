@@ -175,13 +175,13 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
         >
           <ResilientImage
             src={banners.heroImageUrl}
-            alt="كافيه بساطة - أجواء القهوة الدافئة"
-            className="absolute inset-0 w-full h-full object-cover object-center"
+            alt="واجهة كافيه بساطة"
+            className="absolute inset-0 w-full h-full object-cover object-[center_44%]"
           />
-          {/* Rich espresso gradient scrim for crisp RTL Arabic readability */}
+          {/* Rich espresso gradient scrim for crisp RTL Arabic readability while showcasing the facade */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-l from-[#180D08]/92 via-[#180D08]/68 to-[#180D08]/30"
+            className="absolute inset-0 bg-gradient-to-l from-[#140A06]/90 via-[#180D08]/62 to-[#180D08]/35"
           />
 
           <div className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 py-16 sm:py-24">

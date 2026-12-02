@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { Check, Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import { useCafeData } from '../../context/CafeDataContext';
+import { ASSET_IMAGES } from '../../data/defaultMenu';
 import type { BannerConfig } from '../../types/cafe';
 import { compressImageFile } from '../../utils/imageUpload';
 import { validateBannerConfigInput } from '../../utils/menuLogic';
@@ -107,8 +108,20 @@ export function BannersManagerPanel() {
       <form onSubmit={handleSave} className="space-y-6">
         {/* Hero Banner Card */}
         <div className="bg-[#FBF5EE] border border-[#E3CEB6] rounded-2xl overflow-hidden shadow-xs">
-          <div className="bg-[#3B2316] text-[#FAF3EA] px-5 py-3">
-            <h3 className="text-sm font-bold">البنر الرئيسي (الواجهة الأولى)</h3>
+          <div className="bg-[#3B2316] text-[#FAF3EA] px-5 py-3 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">البنر الرئيسي (الصورة الخلفية في الواجهة الأولى)</h3>
+            {form.heroImageUrl !== ASSET_IMAGES.heroFacade && (
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((f) => ({ ...f, heroImageUrl: ASSET_IMAGES.heroFacade }))
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#E5C399]/20 text-[#F3D8B6] text-xs font-bold hover:bg-[#E5C399]/30 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>استعادة صورة الواجهة الافتراضية</span>
+              </button>
+            )}
           </div>
           <div className="p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -145,11 +158,11 @@ export function BannersManagerPanel() {
 
             <ImageFieldControl
               id="hero-banner-url"
-              label="صورة البنر الرئيسي"
+              label="صورة البنر الرئيسي (خلفية بساطة)"
               value={form.heroImageUrl}
               onChange={(nextUrl) => setForm((f) => ({ ...f, heroImageUrl: nextUrl }))}
               aspectClass="aspect-[16/9]"
-              helperText="يفضل اختيار صورة عريضة (16:9) بإضاءة دافئة."
+              helperText="ارفع أي صورة جديدة من جهازك أو الصق رابطها ثم اضغط حفظ لتغيير خلفية الواجهة الرئيسية فوراً."
             />
           </div>
         </div>

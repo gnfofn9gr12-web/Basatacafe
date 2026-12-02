@@ -27,6 +27,7 @@ import {
   OperationType,
 } from '../firebase';
 import {
+  ASSET_IMAGES,
   DEFAULT_BANNERS,
   DEFAULT_CONTACT_INFO,
   DEFAULT_MENU_ITEMS,
@@ -215,8 +216,13 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
+          const savedHero = String(data.heroImageUrl ?? '').trim();
+          const resolvedHero =
+            !savedHero || savedHero === ASSET_IMAGES.hero
+              ? DEFAULT_BANNERS.heroImageUrl
+              : savedHero;
           setFirestoreBanners({
-            heroImageUrl: String(data.heroImageUrl ?? DEFAULT_BANNERS.heroImageUrl),
+            heroImageUrl: resolvedHero,
             heroTitle: String(data.heroTitle ?? DEFAULT_BANNERS.heroTitle),
             heroSubtitle: String(data.heroSubtitle ?? DEFAULT_BANNERS.heroSubtitle),
             aboutImageUrl: String(data.aboutImageUrl ?? DEFAULT_BANNERS.aboutImageUrl),
