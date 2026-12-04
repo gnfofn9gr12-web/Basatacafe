@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "كافيه بساطة | BASATA Cafe",
+  "short_name": "كافيه بساطة",
+  "description": "المنيو الإلكتروني الرسمي لكافيه بساطة — ركن القهوة، الكابتشينو، والمشروبات الساخنة والعروض اليومية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "theme_color": "#1B100A",
+  "background_color": "#1B100A",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

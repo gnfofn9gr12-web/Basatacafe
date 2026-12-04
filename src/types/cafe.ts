@@ -1,4 +1,4 @@
-export type MenuCategory = 'coffee' | 'cappuccino' | 'hot_drinks' | 'cold_drinks';
+export type MenuCategory = string;
 
 export interface MenuItem {
   id: string;
@@ -53,6 +53,7 @@ export interface CategoryMeta {
   label: string;
   subtitle: string;
   imageUrl: string;
+  sortOrder: number;
 }
 
 export type AdminTab = 'menu' | 'offers' | 'banners' | 'contact';

@@ -21,6 +21,7 @@ test('firestore.rules includes default-deny catch-all and password admin gate', 
 
 test('firestore.rules enforces strict key allowlists and server timestamps on all writable collections', () => {
   for (const collectionMatch of [
+    'match /categories/{categoryId}',
     'match /menuItems/{itemId}',
     'match /offers/{offerId}',
     'match /banners/{bannerId}',

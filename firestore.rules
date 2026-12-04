@@ -43,7 +43,25 @@ service cloud.firestore {
     }
 
     function isValidMenuCategory(cat) {
-      return cat in ['coffee', 'cappuccino', 'hot_drinks', 'cold_drinks'];
+      return isValidId(cat);
+    }
+
+    // Validation Blueprint: MenuCategory
+    function isValidCategory(data, categoryId) {
+      return data.keys().hasAll([
+          'id', 'label', 'subtitle', 'imageUrl', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'label', 'subtitle', 'imageUrl', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == categoryId
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.subtitle is string && data.subtitle.size() <= 160
+        && data.imageUrl is string && data.imageUrl.size() <= 350000
+        && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // Validation Blueprint: MenuItem
@@ -142,6 +160,32 @@ service cloud.firestore {
         && data.uid == uid
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
         && data.createdAt is timestamp;
+    }
+
+    // 0. Public Menu Categories (read by everyone, write by admin only)
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if resource.data.sortOrder >= 0;
+
+      allow create: if isSignedIn()
+        && isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'subtitle', 'imageUrl', 'sortOrder', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
     }
 
     // 1. Public Menu Items (read by everyone, write by admin only)

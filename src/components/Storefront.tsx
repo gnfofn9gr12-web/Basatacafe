@@ -4,7 +4,6 @@ import {
   Clock,
   Coffee,
   Facebook,
-  Home,
   Instagram,
   MapPin,
   Menu as MenuIcon,
@@ -16,18 +15,19 @@ import {
   X,
 } from 'lucide-react';
 import { useCafeData } from '../context/CafeDataContext';
-import { CATEGORY_LIST } from '../data/defaultMenu';
 import type { MenuCategory } from '../types/cafe';
 import {
-  CATEGORY_LABELS,
   countItemsByCategory,
   filterMenuItems,
   formatItemCountAr,
   formatPriceEgp,
   getActiveOffers,
+  getCategoryLabel,
   getFeaturedItems,
 } from '../utils/menuLogic';
 import { BrandLogo } from './BrandLogo';
+import { OfflineIndicator } from './OfflineIndicator';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ResilientImage } from './ResilientImage';
 
 interface StorefrontProps {
@@ -35,7 +35,7 @@ interface StorefrontProps {
 }
 
 export function Storefront({ onOpenAdmin }: StorefrontProps) {
-  const { menuItems, offers, banners, contactInfo, loading } = useCafeData();
+  const { categories, menuItems, offers, banners, contactInfo, loading } = useCafeData();
 
   const [selectedCategory, setSelectedCategory] = useState<MenuCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,21 +43,24 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
   const [offersModalOpen, setOffersModalOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
-  const categoryCounts = useMemo(() => countItemsByCategory(menuItems), [menuItems]);
+  const categoryCounts = useMemo(
+    () => countItemsByCategory(menuItems, categories),
+    [menuItems, categories]
+  );
   const filteredItems = useMemo(
-    () => filterMenuItems(menuItems, selectedCategory, searchQuery),
-    [menuItems, selectedCategory, searchQuery]
+    () => filterMenuItems(menuItems, selectedCategory, searchQuery, categories),
+    [menuItems, selectedCategory, searchQuery, categories]
   );
   const featuredItems = useMemo(() => getFeaturedItems(menuItems, 3), [menuItems]);
   const activeOffers = useMemo(() => getActiveOffers(offers), [offers]);
   const primaryOffer = activeOffers[0] ?? null;
 
-  // Categories that actually have items (always show the 3 core Basata categories + cold_drinks if items exist)
+  // Show all dynamic categories (only hide default cold_drinks if empty)
   const visibleCategories = useMemo(() => {
-    return CATEGORY_LIST.filter(
-      (cat) => cat.id !== 'cold_drinks' || categoryCounts.cold_drinks > 0
+    return categories.filter(
+      (cat) => cat.id !== 'cold_drinks' || (categoryCounts[cat.id] ?? 0) > 0
     );
-  }, [categoryCounts]);
+  }, [categories, categoryCounts]);
 
   const handleCategoryCardClick = (catId: MenuCategory | 'all') => {
     setSelectedCategory(catId);
@@ -118,15 +121,9 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
             </a>
           </nav>
 
-          {/* Zone 3: Circular Home action matching Image 2 + mobile menu toggle */}
+          {/* Zone 3: Primary Install App action + mobile menu toggle */}
           <div className="flex items-center gap-2 shrink-0">
-            <a
-              href="#hero"
-              aria-label="العودة إلى الرئيسية"
-              className="w-10 h-10 rounded-full bg-[#2E1A11] border border-[#6E4D35] text-[#F5E4CF] flex items-center justify-center hover:bg-[#E5C399] hover:text-[#23140D] hover:border-[#E5C399] transition-colors shrink-0"
-            >
-              <Home className="h-4 w-4" aria-hidden="true" />
-            </a>
+            <PWAInstallButton cafeName={contactInfo.cafeName} />
 
             <button
               type="button"
@@ -350,7 +347,7 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
                           {cat.label}
                         </h3>
                         <p className="text-xs text-[#E5C399] mt-0.5 tabular-nums-ar">
-                          {formatItemCountAr(categoryCounts[cat.id])}
+                          {formatItemCountAr(categoryCounts[cat.id] ?? 0)}
                         </p>
                       </div>
                       <span className="w-9 h-9 rounded-full bg-[#E5C399] text-[#23140D] flex items-center justify-center shrink-0 group-hover:bg-[#FAF3EA] transition-colors">
@@ -398,7 +395,7 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
                         : 'bg-[#FBF5EE] text-[#4C3424] border border-[#DFC9B0] hover:bg-[#EFE1D0]'
                     }`}
                   >
-                    {cat.label} ({categoryCounts[cat.id]})
+                    {cat.label} ({categoryCounts[cat.id] ?? 0})
                   </button>
                 ))}
               </div>
@@ -474,7 +471,7 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
                         </span>
                       </div>
                       <p className="text-xs text-[#8A6952] mt-0.5">
-                        {CATEGORY_LABELS[item.category]}
+                        {getCategoryLabel(item.category, categories)}
                       </p>
                       {item.description && (
                         <p className="text-xs text-[#5E4535] mt-1 line-clamp-2 leading-relaxed">
@@ -520,7 +517,7 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
                             {item.name}
                           </h3>
                           <p className="text-[11px] text-[#8A6952] mt-0.5">
-                            {CATEGORY_LABELS[item.category]}
+                            {getCategoryLabel(item.category, categories)}
                           </p>
                         </div>
                         <p className="mt-2 text-sm font-extrabold text-[#7B4419] tabular-nums-ar">
@@ -797,6 +794,8 @@ export function Storefront({ onOpenAdmin }: StorefrontProps) {
           </div>
         </div>
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }

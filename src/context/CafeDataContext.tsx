@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -28,15 +28,17 @@ import {
 } from '../firebase';
 import {
   ASSET_IMAGES,
+  CATEGORY_LIST,
   DEFAULT_BANNERS,
   DEFAULT_CONTACT_INFO,
   DEFAULT_MENU_ITEMS,
   DEFAULT_OFFERS,
 } from '../data/defaultMenu';
-import type { BannerConfig, ContactInfo, MenuItem, Offer } from '../types/cafe';
+import type { BannerConfig, CategoryMeta, ContactInfo, MenuItem, Offer } from '../types/cafe';
 import { generateSafeId } from '../utils/menuLogic';
 
 interface CafeDataContextValue {
+  categories: CategoryMeta[];
   menuItems: MenuItem[];
   offers: Offer[];
   banners: BannerConfig;
@@ -50,6 +52,8 @@ interface CafeDataContextValue {
   clearAuthError: () => void;
   signInAdmin: (email: string, password: string) => Promise<boolean>;
   signOutAdmin: () => Promise<void>;
+  addCategory: (cat: Omit<CategoryMeta, 'id' | 'sortOrder'>) => Promise<CategoryMeta>;
+  deleteCategory: (categoryId: string, deleteItemsInCategory?: boolean) => Promise<void>;
   addMenuItem: (item: Omit<MenuItem, 'id' | 'sortOrder'>) => Promise<void>;
   updateMenuItem: (item: MenuItem) => Promise<void>;
   deleteMenuItem: (itemId: string) => Promise<void>;
@@ -106,13 +110,16 @@ async function checkIsAuthorizedAdmin(signedUser: User): Promise<boolean> {
 }
 
 export function CafeDataProvider({ children }: { children: React.ReactNode }) {
+  const [firestoreCategories, setFirestoreCategories] = useState<CategoryMeta[] | null>(null);
   const [firestoreMenu, setFirestoreMenu] = useState<MenuItem[] | null>(null);
   const [firestoreOffers, setFirestoreOffers] = useState<Offer[] | null>(null);
   const [firestoreBanners, setFirestoreBanners] = useState<BannerConfig | null>(null);
   const [firestoreContact, setFirestoreContact] = useState<ContactInfo | null>(null);
 
-  const [hasCloudMenu, setHasCloudMenu] = useState(false);
-  const [hasCloudOffers, setHasCloudOffers] = useState(false);
+  const cloudCategoriesActiveRef = useRef(false);
+  const cloudMenuActiveRef = useRef(false);
+  const cloudOffersActiveRef = useRef(false);
+
   const [loading, setLoading] = useState(true);
 
   const [user, setUser] = useState<User | null>(null);
@@ -143,16 +150,52 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
 
   // Public real-time Firestore listeners (strictly obeying query rules)
   useEffect(() => {
+    let categoriesLoaded = false;
     let menuLoaded = false;
     let offersLoaded = false;
     let bannersLoaded = false;
     let contactLoaded = false;
 
     const markReady = () => {
-      if (menuLoaded && offersLoaded && bannersLoaded && contactLoaded) {
+      if (categoriesLoaded && menuLoaded && offersLoaded && bannersLoaded && contactLoaded) {
         setLoading(false);
       }
     };
+
+    const categoriesQuery = query(collection(db, 'categories'), where('sortOrder', '>=', 0));
+    const unsubCategories = onSnapshot(
+      categoriesQuery,
+      (snap) => {
+        const list: CategoryMeta[] = snap.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: String(data.id ?? d.id),
+              label: String(data.label ?? ''),
+              subtitle: String(data.subtitle ?? ''),
+              imageUrl: String(data.imageUrl ?? ASSET_IMAGES.turkishCoffee),
+              sortOrder: Number(data.sortOrder ?? 100),
+            };
+          })
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, 'ar'));
+
+        if (list.length > 0) {
+          cloudCategoriesActiveRef.current = true;
+          setFirestoreCategories(list);
+        } else if (cloudCategoriesActiveRef.current) {
+          setFirestoreCategories([]);
+        } else {
+          setFirestoreCategories(null);
+        }
+        categoriesLoaded = true;
+        markReady();
+      },
+      (err) => {
+        console.warn('Categories snapshot fallback:', err.message);
+        categoriesLoaded = true;
+        markReady();
+      }
+    );
 
     const menuQuery = query(collection(db, 'menuItems'), where('price', '>=', 0));
     const unsubMenu = onSnapshot(
@@ -163,7 +206,7 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
           return {
             id: String(data.id ?? d.id),
             name: String(data.name ?? ''),
-            category: data.category ?? 'coffee',
+            category: String(data.category ?? 'coffee'),
             price: Number(data.price ?? 0),
             description: String(data.description ?? ''),
             imageUrl: String(data.imageUrl ?? ''),
@@ -171,8 +214,14 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
             sortOrder: Number(data.sortOrder ?? 100),
           };
         });
-        setHasCloudMenu(items.length > 0);
-        setFirestoreMenu(items.length > 0 ? items : null);
+        if (items.length > 0) {
+          cloudMenuActiveRef.current = true;
+          setFirestoreMenu(items);
+        } else if (cloudMenuActiveRef.current) {
+          setFirestoreMenu([]);
+        } else {
+          setFirestoreMenu(null);
+        }
         menuLoaded = true;
         markReady();
       },
@@ -199,8 +248,14 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
             isActive: Boolean(data.isActive),
           };
         });
-        setHasCloudOffers(list.length > 0);
-        setFirestoreOffers(list.length > 0 ? list : null);
+        if (list.length > 0) {
+          cloudOffersActiveRef.current = true;
+          setFirestoreOffers(list);
+        } else if (cloudOffersActiveRef.current) {
+          setFirestoreOffers([]);
+        } else {
+          setFirestoreOffers(null);
+        }
         offersLoaded = true;
         markReady();
       },
@@ -279,6 +334,7 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       window.clearTimeout(timer);
+      unsubCategories();
       unsubMenu();
       unsubOffers();
       unsubBanners();
@@ -315,9 +371,32 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
     setIsAdmin(false);
   }, []);
 
-  // Seed default menu into Firestore on first admin write if collection is still empty
+  // Seed default collections into Firestore on first admin write if still unseeded
+  const ensureCloudCategoriesSeeded = useCallback(async () => {
+    if (cloudCategoriesActiveRef.current) return;
+    const batch = writeBatch(db);
+    for (const cat of CATEGORY_LIST) {
+      const ref = doc(db, 'categories', cat.id);
+      batch.set(ref, {
+        id: cat.id,
+        label: cat.label,
+        subtitle: cat.subtitle,
+        imageUrl: cat.imageUrl,
+        sortOrder: cat.sortOrder,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    try {
+      await batch.commit();
+      cloudCategoriesActiveRef.current = true;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'categories');
+    }
+  }, []);
+
   const ensureCloudMenuSeeded = useCallback(async () => {
-    if (hasCloudMenu) return;
+    if (cloudMenuActiveRef.current) return;
     const batch = writeBatch(db);
     for (const item of DEFAULT_MENU_ITEMS) {
       const ref = doc(db, 'menuItems', item.id);
@@ -336,14 +415,14 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       await batch.commit();
-      setHasCloudMenu(true);
+      cloudMenuActiveRef.current = true;
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'menuItems');
     }
-  }, [hasCloudMenu]);
+  }, []);
 
   const ensureCloudOffersSeeded = useCallback(async () => {
-    if (hasCloudOffers) return;
+    if (cloudOffersActiveRef.current) return;
     const batch = writeBatch(db);
     for (const offer of DEFAULT_OFFERS) {
       const ref = doc(db, 'offers', offer.id);
@@ -361,16 +440,73 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       await batch.commit();
-      setHasCloudOffers(true);
+      cloudOffersActiveRef.current = true;
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'offers');
     }
-  }, [hasCloudOffers]);
+  }, []);
 
+  const categories = useMemo(() => firestoreCategories ?? CATEGORY_LIST, [firestoreCategories]);
   const menuItems = useMemo(() => firestoreMenu ?? DEFAULT_MENU_ITEMS, [firestoreMenu]);
   const offers = useMemo(() => firestoreOffers ?? DEFAULT_OFFERS, [firestoreOffers]);
   const banners = useMemo(() => firestoreBanners ?? DEFAULT_BANNERS, [firestoreBanners]);
   const contactInfo = useMemo(() => firestoreContact ?? DEFAULT_CONTACT_INFO, [firestoreContact]);
+
+  const addCategory = useCallback(
+    async (input: Omit<CategoryMeta, 'id' | 'sortOrder'>): Promise<CategoryMeta> => {
+      const id = generateSafeId('cat');
+      const nextOrder =
+        categories.reduce((max, cur) => Math.max(max, cur.sortOrder), 0) + 1;
+      const newCategory: CategoryMeta = {
+        id,
+        label: input.label.trim(),
+        subtitle: input.subtitle.trim(),
+        imageUrl: input.imageUrl.trim() || ASSET_IMAGES.turkishCoffee,
+        sortOrder: nextOrder,
+      };
+
+      await ensureCloudCategoriesSeeded();
+      try {
+        await setDoc(doc(db, 'categories', id), {
+          id: newCategory.id,
+          label: newCategory.label,
+          subtitle: newCategory.subtitle,
+          imageUrl: newCategory.imageUrl,
+          sortOrder: newCategory.sortOrder,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        cloudCategoriesActiveRef.current = true;
+        return newCategory;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `categories/${id}`);
+      }
+    },
+    [categories, ensureCloudCategoriesSeeded]
+  );
+
+  const deleteCategory = useCallback(
+    async (categoryId: string, deleteItemsInCategory = true) => {
+      await ensureCloudCategoriesSeeded();
+      if (deleteItemsInCategory) {
+        await ensureCloudMenuSeeded();
+      }
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'categories', categoryId));
+        if (deleteItemsInCategory) {
+          const itemsInCat = menuItems.filter((item) => item.category === categoryId);
+          for (const item of itemsInCat) {
+            batch.delete(doc(db, 'menuItems', item.id));
+          }
+        }
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `categories/${categoryId}`);
+      }
+    },
+    [ensureCloudCategoriesSeeded, ensureCloudMenuSeeded, menuItems]
+  );
 
   const addMenuItem = useCallback(
     async (input: Omit<MenuItem, 'id' | 'sortOrder'>) => {
@@ -400,6 +536,7 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        cloudMenuActiveRef.current = true;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `menuItems/${id}`);
       }
@@ -474,6 +611,7 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        cloudOffersActiveRef.current = true;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `offers/${id}`);
       }
@@ -567,6 +705,7 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<CafeDataContextValue>(
     () => ({
+      categories,
       menuItems,
       offers,
       banners,
@@ -580,6 +719,8 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
       clearAuthError,
       signInAdmin,
       signOutAdmin,
+      addCategory,
+      deleteCategory,
       addMenuItem,
       updateMenuItem,
       deleteMenuItem,
@@ -590,6 +731,7 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
       saveContactInfo,
     }),
     [
+      categories,
       menuItems,
       offers,
       banners,
@@ -602,6 +744,8 @@ export function CafeDataProvider({ children }: { children: React.ReactNode }) {
       clearAuthError,
       signInAdmin,
       signOutAdmin,
+      addCategory,
+      deleteCategory,
       addMenuItem,
       updateMenuItem,
       deleteMenuItem,

@@ -18,7 +18,9 @@
         },
         "category": {
           "type": "string",
-          "enum": ["coffee", "cappuccino", "hot_drinks", "cold_drinks"]
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "price": {
           "type": "number"
@@ -241,9 +243,51 @@
         }
       },
       "required": ["uid", "email", "createdAt"]
+    },
+    "MenuCategory": {
+      "title": "MenuCategory",
+      "description": "A menu section/category displayed on the Basata Cafe digital menu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "label", "subtitle", "imageUrl", "sortOrder", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/MenuCategory" },
+      "description": "Publicly readable cafe menu categories managed exclusively by verified admins."
+    },
     "/menuItems/{itemId}": {
       "schema": { "$ref": "#/entities/MenuItem" },
       "description": "Publicly readable cafe menu items managed exclusively by verified admins."

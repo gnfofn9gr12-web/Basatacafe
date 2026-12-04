@@ -3,18 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>كافيه بساطة | BASATA Restaurant & Cafe</title>
+    <meta name="theme-color" content="#1B100A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="كافيه بساطة" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <title>كافيه بساطة | BASATA Restaurant &amp; Cafe</title>
     <meta
       name="description"
-      content="الموقع الرسمي ومنيو كافيه بساطة الإلكتروني — ركن القهوة، الكابتشينو، والمشروبات الساخنة في أجواء دافئة ومريحة."
+      content="الموقع الرسمي ومنيو كافيه بساطة الإلكتروني — ركن القهوة، الكابتشينو، والمشروبات الساخنة والعروض اليومية في أجواء دافئة ومريحة."
     />
-    <meta property="og:title" content="كافيه بساطة | BASATA Restaurant & Cafe" />
+
+    <!-- OpenGraph metadata for WhatsApp, Messenger, Facebook, Telegram -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="كافيه بساطة | BASATA Cafe" />
+    <meta property="og:locale" content="ar_EG" />
+    <meta property="og:url" content="%APP_ORIGIN%/" />
+    <meta property="og:title" content="كافيه بساطة | BASATA Restaurant &amp; Cafe" />
     <meta
       property="og:description"
       content="استعرض منيو كافيه بساطة المميز من القهوة الطازجة، الكابتشينو، والمشروبات الساخنة والعروض الخاصة."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="%APP_ORIGIN%/og-image.png" />
+    <meta property="og:image:secure_url" content="%APP_ORIGIN%/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="شعار كافيه بساطة — BASATA Restaurant &amp; Cafe" />
+
+    <!-- Twitter / X Social Card -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="كافيه بساطة | BASATA Restaurant &amp; Cafe" />
+    <meta
+      name="twitter:description"
+      content="استعرض منيو كافيه بساطة المميز من القهوة الطازجة، الكابتشينو، والمشروبات الساخنة والعروض الخاصة."
+    />
+    <meta name="twitter:image" content="%APP_ORIGIN%/og-image.png" />
+    <meta name="twitter:image:alt" content="شعار كافيه بساطة — BASATA Restaurant &amp; Cafe" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "CafeOrCoffeeShop",
+        "name": "كافيه بساطة | BASATA Restaurant & Cafe",
+        "description": "المنيو الإلكتروني الرسمي لكافيه بساطة — ركن القهوة، الكابتشينو، والمشروبات الساخنة والعروض اليومية.",
+        "url": "%APP_ORIGIN%/",
+        "logo": "%APP_ORIGIN%/pwa-512x512.png",
+        "image": "%APP_ORIGIN%/og-image.png",
+        "servesCuisine": ["Coffee", "Hot Drinks", "Cappuccino"],
+        "priceRange": "$"
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

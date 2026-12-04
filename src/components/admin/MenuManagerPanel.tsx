@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Check,
+  FolderPlus,
   Pencil,
   Plus,
   Search,
@@ -9,12 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import { useCafeData } from '../../context/CafeDataContext';
-import { ASSET_IMAGES, CATEGORY_LIST } from '../../data/defaultMenu';
-import type { MenuCategory, MenuItem } from '../../types/cafe';
+import { ASSET_IMAGES } from '../../data/defaultMenu';
+import type { CategoryMeta, MenuCategory, MenuItem } from '../../types/cafe';
 import {
-  CATEGORY_LABELS,
   filterMenuItems,
+  formatItemCountAr,
   formatPriceEgp,
+  getCategoryLabel,
+  validateCategoryInput,
   validateMenuItemInput,
 } from '../../utils/menuLogic';
 import { ResilientImage } from '../ResilientImage';
@@ -29,44 +33,69 @@ interface MenuFormState {
   isFeatured: boolean;
 }
 
-const DEFAULT_IMAGE_BY_CATEGORY: Record<MenuCategory, string> = {
-  coffee: ASSET_IMAGES.turkishCoffee,
-  cappuccino: ASSET_IMAGES.cappuccino,
-  hot_drinks: ASSET_IMAGES.hotDrinks,
-  cold_drinks: ASSET_IMAGES.offers,
-};
+interface CategoryFormState {
+  label: string;
+  subtitle: string;
+  imageUrl: string;
+}
 
 export function MenuManagerPanel() {
-  const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem } = useCafeData();
+  const {
+    categories,
+    menuItems,
+    addCategory,
+    deleteCategory,
+    addMenuItem,
+    updateMenuItem,
+    deleteMenuItem,
+  } = useCafeData();
 
   const [selectedCategory, setSelectedCategory] = useState<MenuCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [categoryFormErrors, setCategoryFormErrors] = useState<Record<string, string>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteCategoryId, setConfirmDeleteCategoryId] = useState<string | null>(null);
 
   // Quick inline price edit state
   const [inlinePriceId, setInlinePriceId] = useState<string | null>(null);
   const [inlinePriceValue, setInlinePriceValue] = useState('');
 
+  const defaultCategoryId = categories[0]?.id ?? 'coffee';
+
+  const getCategoryDefaultImage = (categoryId: string): string => {
+    const found = categories.find((cat) => cat.id === categoryId);
+    return found?.imageUrl || ASSET_IMAGES.turkishCoffee;
+  };
+
   const [form, setForm] = useState<MenuFormState>({
     name: '',
-    category: 'coffee',
+    category: defaultCategoryId,
     price: '',
     description: '',
     imageUrl: ASSET_IMAGES.turkishCoffee,
     isFeatured: false,
   });
 
+  const [categoryForm, setCategoryForm] = useState<CategoryFormState>({
+    label: '',
+    subtitle: '',
+    imageUrl: ASSET_IMAGES.turkishCoffee,
+  });
+
   const filteredItems = useMemo(
-    () => filterMenuItems(menuItems, selectedCategory, searchQuery),
-    [menuItems, selectedCategory, searchQuery]
+    () => filterMenuItems(menuItems, selectedCategory, searchQuery, categories),
+    [menuItems, selectedCategory, searchQuery, categories]
   );
 
   const showSuccess = (msg: string) => {
+    setActionError(null);
     setStatusMessage(msg);
     window.setTimeout(() => {
       setStatusMessage((cur) => (cur === msg ? null : cur));
@@ -74,17 +103,16 @@ export function MenuManagerPanel() {
   };
 
   const openAddModal = () => {
+    const initialCat =
+      selectedCategory === 'all' ? defaultCategoryId : selectedCategory;
     setEditingItem(null);
     setFormErrors({});
     setForm({
       name: '',
-      category: selectedCategory === 'all' ? 'coffee' : selectedCategory,
+      category: initialCat,
       price: '',
       description: '',
-      imageUrl:
-        selectedCategory === 'all'
-          ? ASSET_IMAGES.turkishCoffee
-          : DEFAULT_IMAGE_BY_CATEGORY[selectedCategory],
+      imageUrl: getCategoryDefaultImage(initialCat),
       isFeatured: false,
     });
     setModalOpen(true);
@@ -104,16 +132,31 @@ export function MenuManagerPanel() {
     setModalOpen(true);
   };
 
+  const openCategoriesModal = () => {
+    setCategoryFormErrors({});
+    setConfirmDeleteCategoryId(null);
+    setCategoryForm({
+      label: '',
+      subtitle: '',
+      imageUrl: ASSET_IMAGES.turkishCoffee,
+    });
+    setCategoryModalOpen(true);
+  };
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const numericPrice = form.price.trim() === '' ? NaN : Number(form.price);
-    const validation = validateMenuItemInput({
-      name: form.name,
-      category: form.category,
-      price: numericPrice,
-      description: form.description,
-      imageUrl: form.imageUrl,
-    });
+    const allowedIds = categories.map((c) => c.id);
+    const validation = validateMenuItemInput(
+      {
+        name: form.name,
+        category: form.category,
+        price: numericPrice,
+        description: form.description,
+        imageUrl: form.imageUrl,
+      },
+      allowedIds
+    );
 
     if (!validation.valid) {
       setFormErrors(validation.errors);
@@ -122,6 +165,7 @@ export function MenuManagerPanel() {
 
     setSaving(true);
     setFormErrors({});
+    setActionError(null);
     try {
       if (editingItem) {
         await updateMenuItem({
@@ -130,7 +174,7 @@ export function MenuManagerPanel() {
           category: form.category,
           price: numericPrice,
           description: form.description.trim(),
-          imageUrl: form.imageUrl.trim() || DEFAULT_IMAGE_BY_CATEGORY[form.category],
+          imageUrl: form.imageUrl.trim() || getCategoryDefaultImage(form.category),
           isFeatured: form.isFeatured,
         });
         showSuccess(`تم تحديث "${form.name.trim()}" بنجاح`);
@@ -140,7 +184,7 @@ export function MenuManagerPanel() {
           category: form.category,
           price: numericPrice,
           description: form.description.trim(),
-          imageUrl: form.imageUrl.trim() || DEFAULT_IMAGE_BY_CATEGORY[form.category],
+          imageUrl: form.imageUrl.trim() || getCategoryDefaultImage(form.category),
           isFeatured: form.isFeatured,
         });
         showSuccess(`تمت إضافة "${form.name.trim()}" إلى المنيو`);
@@ -155,16 +199,78 @@ export function MenuManagerPanel() {
     }
   };
 
+  const handleAddCategorySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateCategoryInput(categoryForm);
+    if (!validation.valid) {
+      setCategoryFormErrors(validation.errors);
+      return;
+    }
+
+    setSaving(true);
+    setCategoryFormErrors({});
+    setActionError(null);
+    try {
+      const created = await addCategory({
+        label: categoryForm.label.trim(),
+        subtitle: categoryForm.subtitle.trim(),
+        imageUrl: categoryForm.imageUrl.trim() || ASSET_IMAGES.turkishCoffee,
+      });
+      setCategoryForm({
+        label: '',
+        subtitle: '',
+        imageUrl: ASSET_IMAGES.turkishCoffee,
+      });
+      setSelectedCategory(created.id);
+      showSuccess(`تمت إضافة قسم "${created.label}" بنجاح`);
+    } catch {
+      setCategoryFormErrors({
+        general: 'تعذر إضافة القسم الجديد. يرجى التأكد من صلاحية حساب المدير والمحاولة مجدداً.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: CategoryMeta) => {
+    if (categories.length <= 1) {
+      setCategoryFormErrors({
+        general: 'يجب الإبقاء على قسم واحد على الأقل داخل المنيو.',
+      });
+      return;
+    }
+    setSaving(true);
+    setCategoryFormErrors({});
+    setActionError(null);
+    try {
+      await deleteCategory(cat.id, true);
+      if (selectedCategory === cat.id) {
+        setSelectedCategory('all');
+      }
+      setConfirmDeleteCategoryId(null);
+      showSuccess(`تم حذف قسم "${cat.label}" بنجاح`);
+    } catch {
+      setCategoryFormErrors({
+        general: 'تعذر حذف القسم. يرجى التأكد من صلاحية حساب المدير والمحاولة مجدداً.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveInlinePrice = async (item: MenuItem) => {
     const nextPrice = inlinePriceValue.trim() === '' ? NaN : Number(inlinePriceValue);
     if (!Number.isFinite(nextPrice) || nextPrice < 0 || nextPrice > 100000) {
       return;
     }
     setSaving(true);
+    setActionError(null);
     try {
       await updateMenuItem({ ...item, price: nextPrice });
       setInlinePriceId(null);
       showSuccess(`تم تعديل سعر "${item.name}" إلى ${formatPriceEgp(nextPrice)}`);
+    } catch {
+      setActionError('تعذر تحديث السعر. يرجى التأكد من صلاحية حساب المدير والمحاولة مرة أخرى.');
     } finally {
       setSaving(false);
     }
@@ -172,10 +278,13 @@ export function MenuManagerPanel() {
 
   const handleDelete = async (item: MenuItem) => {
     setSaving(true);
+    setActionError(null);
     try {
       await deleteMenuItem(item.id);
       setConfirmDeleteId(null);
       showSuccess(`تم حذف "${item.name}" من المنيو`);
+    } catch {
+      setActionError('تعذر حذف الصنف. يرجى التأكد من صلاحية حساب المدير والمحاولة مرة أخرى.');
     } finally {
       setSaving(false);
     }
@@ -187,20 +296,30 @@ export function MenuManagerPanel() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 id="menu-manager-heading" className="text-2xl font-extrabold text-[#26160E]">
-            إدارة المنيو والأسعار
+            إدارة المنيو والأصناف
           </h2>
           <p className="text-sm text-[#6B4E3B] mt-1">
-            عدّل أسماء الأصناف وأسعارها وصورها، أو أضف أصنافاً جديدة لتظهر فوراً لعملاء الكافيه.
+            أضف أو احذف الأصناف والأقسام وعدّل الأسعار والصور لتظهر التحديثات فوراً للعملاء.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2E1A11] text-[#FAF3EA] text-sm font-bold hover:bg-[#44271A] transition-colors shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>إضافة صنف جديد</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={openCategoriesModal}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EFE2D1] border border-[#D8C0A2] text-[#2E1A11] text-sm font-bold hover:bg-[#E5D1B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FolderPlus className="h-4 w-4" aria-hidden="true" />
+            <span>إدارة الأقسام</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2E1A11] text-[#FAF3EA] text-sm font-bold hover:bg-[#44271A] transition-colors shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>إضافة صنف جديد</span>
+          </button>
+        </div>
       </div>
 
       {statusMessage && (
@@ -210,6 +329,26 @@ export function MenuManagerPanel() {
         >
           <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{statusMessage}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-xl bg-[#FEE2E2] border border-[#F5B8B8] text-[#991B1B] text-sm font-semibold flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="إغلاق رسالة الخطأ"
+            className="p-1 rounded hover:bg-[#FECACA] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
@@ -227,7 +366,7 @@ export function MenuManagerPanel() {
           >
             الكل ({menuItems.length})
           </button>
-          {CATEGORY_LIST.map((cat) => {
+          {categories.map((cat) => {
             const count = menuItems.filter((m) => m.category === cat.id).length;
             return (
               <button
@@ -262,7 +401,7 @@ export function MenuManagerPanel() {
         </div>
       </div>
 
-      {/* Menu Table Card styled after Image 3 warm coffee surface */}
+      {/* Menu Table Card styled after warm coffee surface */}
       <div className="bg-[#FBF5EE] border border-[#E3CEB6] rounded-2xl overflow-hidden shadow-xs">
         <div className="bg-[#3B2316] text-[#FAF3EA] px-5 py-3.5 flex items-center justify-between">
           <h3 className="text-sm font-bold">قائمة الأصناف ({filteredItems.length})</h3>
@@ -315,7 +454,7 @@ export function MenuManagerPanel() {
                         )}
                       </div>
                       <p className="text-xs text-[#7D5E48] mt-0.5">
-                        {CATEGORY_LABELS[item.category]}
+                        {getCategoryLabel(item.category, categories)}
                         {item.description ? ` · ${item.description}` : ''}
                       </p>
                     </div>
@@ -409,9 +548,10 @@ export function MenuManagerPanel() {
                           type="button"
                           onClick={() => setConfirmDeleteId(item.id)}
                           aria-label={`حذف ${item.name}`}
-                          className="p-2 rounded-lg border border-[#E7C7C7] text-[#991B1B] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#E7C7C7] text-[#991B1B] text-xs font-bold hover:bg-[#FEE2E2] transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>حذف</span>
                         </button>
                       )}
                     </div>
@@ -506,16 +646,16 @@ export function MenuManagerPanel() {
                   id="item-category"
                   value={form.category}
                   onChange={(e) => {
-                    const nextCat = e.target.value as MenuCategory;
+                    const nextCat = e.target.value;
                     setForm((f) => ({
                       ...f,
                       category: nextCat,
-                      imageUrl: !editingItem ? DEFAULT_IMAGE_BY_CATEGORY[nextCat] : f.imageUrl,
+                      imageUrl: !editingItem ? getCategoryDefaultImage(nextCat) : f.imageUrl,
                     }));
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DEC9B0] text-sm text-[#26160E] focus:outline-none focus:border-[#2E1A11]"
                 >
-                  {CATEGORY_LIST.map((cat) => (
+                  {categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
                       {cat.label}
                     </option>
@@ -581,6 +721,181 @@ export function MenuManagerPanel() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Categories Modal (Add & Delete Menu Sections) */}
+      {categoryModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="categories-modal-title"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-[#FBF5EE] border border-[#DFC9B0] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 bg-[#2E1A11] text-[#FAF3EA] sticky top-0 z-10">
+              <h3 id="categories-modal-title" className="text-lg font-extrabold">
+                إدارة أقسام المنيو
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(false)}
+                aria-label="إغلاق نافذة إدارة الأقسام"
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {categoryFormErrors.general && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-[#FEE2E2] text-[#991B1B] text-xs font-semibold"
+                >
+                  {categoryFormErrors.general}
+                </div>
+              )}
+
+              {/* Add New Category Form */}
+              <form
+                onSubmit={handleAddCategorySubmit}
+                className="bg-[#F5EBDE] border border-[#E2CCB3] rounded-2xl p-4 space-y-4"
+              >
+                <h4 className="text-sm font-extrabold text-[#26160E]">إضافة قسم جديد</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label
+                      htmlFor="new-category-label"
+                      className="block text-xs font-bold text-[#26160E] mb-1"
+                    >
+                      اسم القسم
+                    </label>
+                    <input
+                      id="new-category-label"
+                      type="text"
+                      value={categoryForm.label}
+                      onChange={(e) => setCategoryForm((f) => ({ ...f, label: e.target.value }))}
+                      placeholder="مثال: عصائر فريش أو حلويات"
+                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#DEC9B0] text-sm text-[#26160E] focus:outline-none focus:border-[#2E1A11]"
+                    />
+                    {categoryFormErrors.label && (
+                      <p className="text-xs text-[#B91C1C] mt-1 font-semibold" role="alert">
+                        {categoryFormErrors.label}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="new-category-subtitle"
+                      className="block text-xs font-bold text-[#26160E] mb-1"
+                    >
+                      وصف مختصر (اختياري)
+                    </label>
+                    <input
+                      id="new-category-subtitle"
+                      type="text"
+                      value={categoryForm.subtitle}
+                      onChange={(e) => setCategoryForm((f) => ({ ...f, subtitle: e.target.value }))}
+                      placeholder="مثال: مشروبات طازجة يومياً"
+                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#DEC9B0] text-sm text-[#26160E] focus:outline-none focus:border-[#2E1A11]"
+                    />
+                  </div>
+                </div>
+
+                <ImageFieldControl
+                  id="new-category-image"
+                  label="صورة القسم"
+                  value={categoryForm.imageUrl}
+                  onChange={(nextUrl) => setCategoryForm((f) => ({ ...f, imageUrl: nextUrl }))}
+                  aspectClass="aspect-[16/10]"
+                  helperText="تظهر الصورة في بطاقة القسم داخل صفحة المنيو الرئيسية."
+                />
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2E1A11] text-[#FAF3EA] text-sm font-bold hover:bg-[#44271A] disabled:opacity-60 cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>{saving ? 'جارٍ الإضافة...' : 'إضافة القسم'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Existing Categories List */}
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-extrabold text-[#26160E]">
+                  الأقسام الحالية ({categories.length})
+                </h4>
+                <div className="divide-y divide-[#EBDDCD] border border-[#E3CEB6] rounded-2xl overflow-hidden bg-white">
+                  {categories.map((cat) => {
+                    const count = menuItems.filter((item) => item.category === cat.id).length;
+                    const isConfirming = confirmDeleteCategoryId === cat.id;
+
+                    return (
+                      <div
+                        key={cat.id}
+                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#2C1A10] shrink-0 border border-[#DEC9B0]">
+                            <ResilientImage
+                              src={cat.imageUrl}
+                              alt={cat.label}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-[#26160E] truncate">{cat.label}</p>
+                            <p className="text-xs text-[#7D5E48] tabular-nums-ar">
+                              {formatItemCountAr(count)}
+                              {cat.subtitle ? ` · ${cat.subtitle}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-1.5 shrink-0">
+                          {isConfirming ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteCategory(cat)}
+                                disabled={saving}
+                                aria-label={`تأكيد حذف قسم ${cat.label}`}
+                                className="px-3 py-1.5 rounded-lg bg-[#B91C1C] text-white text-xs font-bold hover:bg-[#991B1B] cursor-pointer whitespace-nowrap"
+                              >
+                                {count > 0 ? `حذف القسم و${count} أصناف` : 'تأكيد الحذف'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCategoryId(null)}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#EFE1D0] text-[#4C3424] text-xs font-bold cursor-pointer"
+                              >
+                                إلغاء
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCategoryId(cat.id)}
+                              disabled={categories.length <= 1}
+                              aria-label={`حذف قسم ${cat.label}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E7C7C7] text-[#991B1B] text-xs font-bold hover:bg-[#FEE2E2] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>حذف القسم</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

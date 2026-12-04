@@ -16,24 +16,28 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'ركن القهوة',
     subtitle: 'بن محمص طازج يومياً بأصالة المذاق',
     imageUrl: ASSET_IMAGES.turkishCoffee,
+    sortOrder: 1,
   },
   {
     id: 'cappuccino',
     label: 'كابتشينو',
     subtitle: 'رغوة حليب غنية ونكهات فاخرة',
     imageUrl: ASSET_IMAGES.cappuccino,
+    sortOrder: 2,
   },
   {
     id: 'hot_drinks',
     label: 'المشروبات الساخنة',
     subtitle: 'أعشاب طبيعية وسحلب دافئ لكل الأوقات',
     imageUrl: ASSET_IMAGES.hotDrinks,
+    sortOrder: 3,
   },
   {
     id: 'cold_drinks',
     label: 'مشروبات باردة',
     subtitle: 'مشروبات غازية ومنعشة',
     imageUrl: ASSET_IMAGES.offers,
+    sortOrder: 4,
   },
 ];
 

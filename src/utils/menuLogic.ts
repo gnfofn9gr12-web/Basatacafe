@@ -1,5 +1,6 @@
 import type {
   BannerConfig,
+  CategoryMeta,
   ContactInfo,
   MenuCategory,
   MenuItem,
@@ -16,12 +17,23 @@ export const VALID_CATEGORIES: readonly MenuCategory[] = [
 
 export const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
-export const CATEGORY_LABELS: Record<MenuCategory, string> = {
+export const CATEGORY_LABELS: Record<string, string> = {
   coffee: 'ركن القهوة',
   cappuccino: 'كابتشينو',
   hot_drinks: 'المشروبات الساخنة',
   cold_drinks: 'مشروبات باردة',
 };
+
+export function getCategoryLabel(
+  categoryId: string,
+  categories?: readonly CategoryMeta[]
+): string {
+  if (categories) {
+    const found = categories.find((cat) => cat.id === categoryId);
+    if (found) return found.label;
+  }
+  return CATEGORY_LABELS[categoryId] ?? 'قسم عام';
+}
 
 /**
  * Normalizes Arabic text for forgiving client-side menu search
@@ -41,7 +53,8 @@ export function normalizeArabic(input: string): string {
 export function filterMenuItems(
   items: MenuItem[],
   selectedCategory: MenuCategory | 'all',
-  searchQuery: string
+  searchQuery: string,
+  categories?: readonly CategoryMeta[]
 ): MenuItem[] {
   const normalizedQuery = normalizeArabic(searchQuery);
 
@@ -54,7 +67,7 @@ export function filterMenuItems(
         return true;
       }
       const haystack = normalizeArabic(
-        `${item.name} ${item.description} ${CATEGORY_LABELS[item.category] ?? ''}`
+        `${item.name} ${item.description} ${getCategoryLabel(item.category, categories)}`
       );
       return haystack.includes(normalizedQuery);
     })
@@ -91,15 +104,44 @@ export function generateSafeId(prefix: string): string {
   return `${cleanPrefix}-${Date.now()}-${rand}`;
 }
 
-export function validateMenuItemInput(input: {
-  name: string;
-  category: string;
-  price: number;
-  description: string;
+export function validateCategoryInput(input: {
+  label: string;
+  subtitle: string;
   imageUrl: string;
 }): ValidationResult {
   const errors: Record<string, string> = {};
+  const trimmedLabel = input.label.trim();
+
+  if (trimmedLabel.length < 1) {
+    errors.label = 'يرجى إدخال اسم القسم';
+  } else if (trimmedLabel.length > 80) {
+    errors.label = 'اسم القسم طويل جداً (الحد الأقصى 80 حرفاً)';
+  }
+
+  if (input.subtitle.trim().length > 160) {
+    errors.subtitle = 'الوصف المختصر للقسم طويل جداً (الحد الأقصى 160 حرفاً)';
+  }
+
+  if (input.imageUrl.trim().length > 350000) {
+    errors.imageUrl = 'حجم صورة القسم كبير جداً، يرجى اختيار صورة أصغر';
+  }
+
+  return { valid: Object.keys(errors).length === 0, errors };
+}
+
+export function validateMenuItemInput(
+  input: {
+    name: string;
+    category: string;
+    price: number;
+    description: string;
+    imageUrl: string;
+  },
+  allowedCategoryIds?: readonly string[]
+): ValidationResult {
+  const errors: Record<string, string> = {};
   const trimmedName = input.name.trim();
+  const trimmedCategory = input.category.trim();
 
   if (trimmedName.length < 1) {
     errors.name = 'يرجى إدخال اسم الصنف';
@@ -107,7 +149,8 @@ export function validateMenuItemInput(input: {
     errors.name = 'اسم الصنف طويل جداً (الحد الأقصى 120 حرفاً)';
   }
 
-  if (!VALID_CATEGORIES.includes(input.category as MenuCategory)) {
+  const validList = allowedCategoryIds && allowedCategoryIds.length > 0 ? allowedCategoryIds : VALID_CATEGORIES;
+  if (!SAFE_ID_REGEX.test(trimmedCategory) || !validList.includes(trimmedCategory)) {
     errors.category = 'يرجى اختيار قسم صحيح';
   }
 
@@ -206,17 +249,23 @@ export function validateContactInfoInput(input: ContactInfo): ValidationResult {
   return { valid: Object.keys(errors).length === 0, errors };
 }
 
-export function countItemsByCategory(items: MenuItem[]): Record<MenuCategory, number> {
-  const counts: Record<MenuCategory, number> = {
+export function countItemsByCategory(
+  items: MenuItem[],
+  categories?: readonly CategoryMeta[]
+): Record<string, number> {
+  const counts: Record<string, number> = {
     coffee: 0,
     cappuccino: 0,
     hot_drinks: 0,
     cold_drinks: 0,
   };
-  for (const item of items) {
-    if (item.category in counts) {
-      counts[item.category] += 1;
+  if (categories) {
+    for (const cat of categories) {
+      counts[cat.id] = 0;
     }
+  }
+  for (const item of items) {
+    counts[item.category] = (counts[item.category] ?? 0) + 1;
   }
   return counts;
 }

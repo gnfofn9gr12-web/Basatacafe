@@ -7,19 +7,27 @@ import {
   formatPriceEgp,
   generateSafeId,
   getActiveOffers,
+  getCategoryLabel,
   getFeaturedItems,
   normalizeArabic,
   SAFE_ID_REGEX,
   validateBannerConfigInput,
+  validateCategoryInput,
   validateContactInfoInput,
   validateMenuItemInput,
   validateOfferInput,
 } from './menuLogic';
-import { DEFAULT_BANNERS, DEFAULT_CONTACT_INFO, DEFAULT_MENU_ITEMS, DEFAULT_OFFERS } from '../data/defaultMenu';
+import {
+  CATEGORY_LIST,
+  DEFAULT_BANNERS,
+  DEFAULT_CONTACT_INFO,
+  DEFAULT_MENU_ITEMS,
+  DEFAULT_OFFERS,
+} from '../data/defaultMenu';
 
 test('default seed matches all 27 real Basata menu items and exact prices', () => {
   assert.equal(DEFAULT_MENU_ITEMS.length, 27);
-  const counts = countItemsByCategory(DEFAULT_MENU_ITEMS);
+  const counts = countItemsByCategory(DEFAULT_MENU_ITEMS, CATEGORY_LIST);
   assert.equal(counts.coffee, 9);
   assert.equal(counts.cappuccino, 7);
   assert.equal(counts.hot_drinks, 11);
@@ -34,18 +42,55 @@ test('default seed matches all 27 real Basata menu items and exact prices', () =
 
 test('Arabic search normalizes Alef and Ta Marbuta variants accurately', () => {
   assert.equal(normalizeArabic('سحلب فواكة'), normalizeArabic('سحلب فواكه'));
-  const results = filterMenuItems(DEFAULT_MENU_ITEMS, 'all', 'فواكه');
+  const results = filterMenuItems(DEFAULT_MENU_ITEMS, 'all', 'فواكه', CATEGORY_LIST);
   assert.equal(results.length, 1);
   assert.equal(results[0].name, 'سحلب فواكة');
 
-  const bondoqResults = filterMenuItems(DEFAULT_MENU_ITEMS, 'coffee', 'بندق');
+  const bondoqResults = filterMenuItems(DEFAULT_MENU_ITEMS, 'coffee', 'بندق', CATEGORY_LIST);
   assert.equal(bondoqResults.length, 2);
 });
 
-test('category filtering isolates items cleanly', () => {
-  const capItems = filterMenuItems(DEFAULT_MENU_ITEMS, 'cappuccino', '');
+test('category filtering isolates items cleanly including custom manager categories', () => {
+  const capItems = filterMenuItems(DEFAULT_MENU_ITEMS, 'cappuccino', '', CATEGORY_LIST);
   assert.equal(capItems.length, 7);
   assert.ok(capItems.every((i) => i.category === 'cappuccino'));
+
+  const customCat = {
+    id: 'cat-fresh-juice',
+    label: 'عصائر فريش',
+    subtitle: 'عصائر طبيعية طازجة',
+    imageUrl: '',
+    sortOrder: 5,
+  };
+  const customItem = {
+    id: 'item-mango',
+    name: 'عصير مانجو فريش',
+    category: customCat.id,
+    price: 35,
+    description: 'مانجو طبيعي بدون إضافات',
+    imageUrl: '',
+    isFeatured: false,
+    sortOrder: 28,
+  };
+  const nextCategories = [...CATEGORY_LIST, customCat];
+  const nextItems = [...DEFAULT_MENU_ITEMS, customItem];
+
+  assert.equal(getCategoryLabel(customCat.id, nextCategories), 'عصائر فريش');
+  assert.equal(countItemsByCategory(nextItems, nextCategories)[customCat.id], 1);
+  assert.equal(filterMenuItems(nextItems, customCat.id, '', nextCategories).length, 1);
+  assert.equal(
+    validateMenuItemInput(
+      {
+        name: customItem.name,
+        category: customCat.id,
+        price: 35,
+        description: '',
+        imageUrl: '',
+      },
+      nextCategories.map((c) => c.id)
+    ).valid,
+    true
+  );
 });
 
 test('featured items returns exactly 3 items even when fewer are flagged', () => {
@@ -70,7 +115,16 @@ test('generateSafeId strictly adheres to Firestore security rule regex', () => {
   assert.ok(SAFE_ID_REGEX.test(id));
 });
 
-test('validateMenuItemInput rejects empty name, negative price, and invalid category', () => {
+test('validateCategoryInput and validateMenuItemInput enforce required fields and bounds', () => {
+  assert.equal(
+    validateCategoryInput({ label: '   ', subtitle: '', imageUrl: '' }).valid,
+    false
+  );
+  assert.equal(
+    validateCategoryInput({ label: 'حلويات شرقية', subtitle: 'طازجة يومياً', imageUrl: '' }).valid,
+    true
+  );
+
   const invalid = validateMenuItemInput({
     name: '   ',
     category: 'invalid_cat',
